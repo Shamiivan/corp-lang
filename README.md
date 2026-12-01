@@ -107,7 +107,6 @@ Departments are not data types.
 | `Decision`       | Boolean                         | `true`, `false` |
 | `Thought Leader` | Void / no returned value        | —               |
 
-
 ## 2.2 Collection Types
 
 Adding `s` to a data type creates a collection of that type.
