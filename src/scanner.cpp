@@ -1,229 +1,121 @@
 #include "scanner.h"
-#include "types.h"
-
-Token::Token() {};
-Token::Token(TokenType _category, std::string _lexeme, int _line, int _row)
-    : category(_category), lexeme(_lexeme), line(_line), col(_row) {};
-Token::~Token() {
-  category = TokenType::INVALID;
-  lexeme.clear();
-  line = col = 0;
-}
-
-std::ostream &operator<<(std::ostream &os, const Token &token) {
-  os << "[Token]";
-  switch (token.category) {
-  case TokenType::IDENTIFIER:
-    os << "IDENTIFIER";
-    break;
-  case TokenType::INTEGER:
-    os << "INTEGER";
-    break;
-  case TokenType::FLOAT:
-    os << "FLOAT";
-    break;
-  case TokenType::KEYWORD:
-    os << "KEYWORD";
-    break;
-  case TokenType::COMMA:
-    os << "COMMA";
-    break;
-  case TokenType::EXCLAMATION:
-    os << "EXCLAMATION";
-    break;
-  case TokenType::QUESTION_MARK:
-    os << "QUESTION_MARK";
-    break;
-  case TokenType::COLON:
-    os << "COLON";
-    break;
-  case TokenType::SEMI_COLON:
-    os << "SEMI_COLON";
-    break;
-  case TokenType::DOUBLE_QUOTE:
-    os << "DOUBLE_QUOTE";
-    break;
-  case TokenType::SINGLE_QUOTE:
-    os << "SINGLE_QUOTE";
-    break;
-  case TokenType::OP_ADDITION:
-    os << "ADDITION";
-    break;
-  case TokenType::OP_MULTIPLICATION:
-    os << "MULTIPLICATION";
-    break;
-  case TokenType::INVALID:
-    os << "INVALID";
-    break;
-  default:
-    os << "INVALID";
-    break;
-  }
-  os << ": " << token.lexeme << " (" << token.line << ":" << token.col << ")";
-  return os;
-}
+#include <cctype>
+#include <iostream>
+#include <string_view>
 
 Scanner::Scanner(std::string *_source)
     : source(_source), line(0), col(0), pos(0) {
   source_len = _source->size();
 };
 Token Scanner::next_token() {
+  if (pos >= source_len)
+    return Token{Token::END, "", line, col};
+
+  _handle_white_spaces();
+
+  std::string _lexeme;
   char next_char = _peek();
 
-  // handle white spaces
-  while (std::isspace(next_char)) {
-    pos++;
-    col++;
-    if (next_char == '\n')
-      line++;
+  if (isalpha(next_char))
+    return _identifier();
+  if (isdigit(next_char))
+    return _number();
 
-    next_char = source->at(pos);
-  }
-
-  State curr = State::START;
-  State next;
-  std::string lexeme;
-  // loop as long as we find valid transition or we run outof source
-  while (pos < source_len) {
-    next_char = _peek();
-    InputCategory input = _get_input_category(next_char);
-    next = _next_state(curr, input);
-
-    if (next == State::INVALID) {
-
-      TokenType type = _get_token_type(curr);
-
-      if (type == TokenType::INVALID) {
-        lexeme += _consume();
-        col++;
-        Token token = Token(TokenType::INVALID, lexeme, line, col);
-        errors.push_back(ScannerError{token});
-        return token;
-      };
-
-      return Token(type, lexeme, line, col);
-    }
-    lexeme += _consume();
-    col++;
-    curr = next;
-  };
-
-  return Token(TokenType::INVALID, "", line, col);
-}
-
-InputCategory Scanner::_get_input_category(const char c) {
-  using enum InputCategory;
-  // alphanumerica are special cases
-  if (std::isalpha(c))
-    return LETTER;
-
-  if (std::isdigit(c)) {
-    if (c - '0' == 0)
-      return ZERO;
-
-    return NON_ZERO_DIGIT;
-  }
-  switch (c) {
+  Token t{};
+  switch (_peek()) {
   case '!':
-    return EXCLAMATION;
+    t = Token{Token::EXCLAMATION, "!", line, col};
+    break;
   case ',':
-    return COMMA;
+    t = Token{Token::COMMA, ",", line, col};
+    break;
   case '?':
-    return QUESTION_MARK;
+    t = Token{Token::QUESTION_MARK, "?", line, col};
+    break;
   case ':':
-    return COLON;
+    t = Token{Token::COLON, ":", line, col};
+    break;
   case ';':
-    return SEMI_COLON;
+    t = Token{Token::SEMI_COLON, ";", line, col};
+    break;
   case '\"':
-    return DOUBLE_QUOTE;
+    t = Token{Token::DOUBLE_QUOTE, "\" ", line, col};
+    break;
   case '\'':
-    return SINGLE_QUOTE;
+    t = Token{Token::SINGLE_QUOTE, "\'", line, col};
+    break;
   case '.':
-    return POINT;
-
-    // MATH OPERATIONS
-  case '=':
-    return OP_EQUAL;
-  case '>':
-    return OP_GREATER_THAN;
-  case '<':
-    return OP_LESS_THAN;
-  case '+':
-    return OP_ADDITION;
-  case '-':
-    return OP_SUBSTRACTION;
-  case '*':
-    return OP_MULTIPLICATION;
-  case '/':
-    return OP_DIVISION;
-  case '^':
-    return OP_EXPONANT;
-
+    t = Token{Token::POINT, ".", line, col};
+    break;
   case '(':
-    return OPENPAR;
+    t = Token{Token::OPENPAR, "(", line, col};
+    break;
   case ')':
-    return CLOSEPAR;
+    t = Token{Token::CLOSEPAR, ")", line, col};
+    break;
   case '[':
-    return OPENBRA;
+    t = Token{Token::OPENBRA, "[", line, col};
+    break;
   case ']':
-    return CLOSEBRA;
+    t = Token{Token::CLOSEBRA, "]", line, col};
+    break;
+  case '+':
+    t = {Token::OP_ADDITION, "+", line, col};
+    break;
+  case '*':
+    t = {Token::OP_MULTIPLICATION, "+", line, col};
+    break;
   default:
+    t = {Token::INVALID, "", line, col};
     break;
   }
-
-  return InputCategory::INVALID;
-}
-
-char Scanner::_peek() { return source->at(pos); }
-char Scanner::_consume() { return source->at(pos++); };
-
-const std::vector<ScannerError> &Scanner::get_errors() const { return errors; }
-
-TokenType Scanner::_get_token_type(State s) {
-  using enum TokenType;
-  if (s == State::START)
-    return INVALID;
-
-  constexpr std::array<TokenType, NUM_STATES> table = {
-    IDENTIFIER,
-    INTEGER,
-    FLOAT,
-    KEYWORD,
-    COMMA,
-    EXCLAMATION,
-    QUESTION_MARK,
-    COLON,
-    SEMI_COLON,
-    DOUBLE_QUOTE,
-    SINGLE_QUOTE,
-    // MATH OPERATIONS
-    EQUAL,
-    GREATER_THAN,
-    EQUAL_GREATER_THAN,
-    LESS_THAN,
-    EQUAL_LESSER_THAN,
-
-    OP_ADDITION,
-    OP_SUBSTRATION,
-    OP_MULTIPLICATION,
-    OP_DIVISION,
-    OP_EXPONANT,
-    OP_SQUARE_ROOT,
-
-    OPENPAR,
-    CLOSEPAR,
-    OPENBRA,
-    CLOSEBRA,
-    INVALID,
-    COUNT,
-  };
-
-  return table.at(static_cast<std::size_t>(s));
+  _consume();
+  return t;
 };
 
-constexpr State
-Scanner::_next_state(State current, InputCategory input) noexcept {
-  size_t state_index = static_cast<size_t>(current);
-  size_t input_index = static_cast<size_t>(input);
-  return TRANSITION_TABLE[state_index][input_index];
+bool Scanner::at_end() { return pos > source_len; };
+char Scanner::_peek() { return source->at(pos); }
+char Scanner::_consume() {
+  col++;
+  return source->at(pos++);
+};
+void Scanner::_handle_white_spaces() {
+  // handle white spaces
+  while (std::isspace(_peek())) {
+    if (_peek() == '\n') {
+      col = 0;
+      line++;
+      pos++;
+    } else {
+      pos++;
+      col++;
+    }
+  };
+}
+
+Token Scanner::_identifier() {
+  std::string _lexeme;
+  // as long as the next char is a letter keep going
+  while (std::isalpha(_peek()) && !at_end()) {
+    _lexeme += _consume();
+  }
+  return Token{Token::IDENTIFIER, _lexeme, line, col};
+}
+Token Scanner::_number() {
+  std::string _lexeme;
+
+  while (std::isdigit(_peek()) && !at_end()) {
+    _lexeme += _consume();
+  };
+
+  // we encountered
+  if (_peek() == '.') {
+    _lexeme += _consume();
+    while (std::isdigit(_peek()) && !at_end()) {
+      _lexeme += _consume();
+    };
+    return Token{Token::FLOAT, _lexeme, line, col};
+  } else {
+    return Token{Token::INTEGER, _lexeme, line, col};
+  }
 }
