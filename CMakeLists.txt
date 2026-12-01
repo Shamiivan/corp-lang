@@ -22,20 +22,19 @@ target_link_libraries(corp PRIVATE corp_core)
 
 include(CTest)
 if(BUILD_TESTING)
-  find_package(GTest 1.14.0 EXACT CONFIG QUIET)
-  if(NOT GTest_FOUND)
+  find_package(Catch2 3 CONFIG QUIET)
+  if(NOT Catch2_FOUND)
     include(FetchContent)
-    set(BUILD_GMOCK OFF)
-    set(INSTALL_GTEST OFF)
-    FetchContent_Declare(googletest
-      URL https://codeload.github.com/google/googletest/tar.gz/refs/tags/v1.14.0
-      URL_HASH SHA256=8ad598c73ad796e0d8280b082cebd82a630d73e73cd3c70057938a6501bba5d7
+    FetchContent_Declare(Catch2
+      URL https://codeload.github.com/catchorg/Catch2/tar.gz/refs/tags/v3.8.1
+      URL_HASH SHA256=18b3f70ac80fccc340d8c6ff0f339b2ae64944782f8d2fca2bd705cf47cadb79
     )
-    FetchContent_MakeAvailable(googletest)
+    FetchContent_MakeAvailable(Catch2)
+    list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
   endif()
 
-  add_executable(corp_driver_test tests/driver_test.cpp)
-  target_link_libraries(corp_driver_test PRIVATE corp_core GTest::gtest_main)
-  include(GoogleTest)
-  gtest_discover_tests(corp_driver_test)
+  add_executable(corp_driver_test tests/scanner_token_type_test.cpp)
+  target_link_libraries(corp_driver_test PRIVATE Catch2::Catch2WithMain corp_core)
+  include(Catch)
+  catch_discover_tests(corp_driver_test)
 endif()
